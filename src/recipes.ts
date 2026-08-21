@@ -14,6 +14,7 @@ export interface Recipe {
   tags: string[];
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string;
 }
 
 export async function loadRecipes(): Promise<Recipe[]> {

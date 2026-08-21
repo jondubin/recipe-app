@@ -85,6 +85,7 @@ function render() {
 
 function renderList() {
   const filtered = recipes
+    .filter((r) => !r.deletedAt)
     .filter((r) => r.title.toLowerCase().includes(search.toLowerCase()))
     .filter((r) => filter === "all" || (filter === "tried") === r.tried)
     .sort((a, b) => a.title.localeCompare(b.title));
@@ -106,7 +107,7 @@ function renderList() {
     <div class="recipe-list">
       ${
         filtered.length === 0
-          ? `<p class="empty">${recipes.length === 0 ? "No recipes yet. Found something online? Add it!" : "Nothing here."}</p>`
+          ? `<p class="empty">${recipes.every((r) => r.deletedAt) ? "No recipes yet. Found something online? Add it!" : "Nothing here."}</p>`
           : filtered.map((r) => recipeCard(r)).join("")
       }
     </div>
@@ -239,7 +240,7 @@ function renderForm(editingId: string | null) {
   if (existing) {
     document.querySelector("#delete-btn")!.addEventListener("click", async () => {
       if (!confirm(`Delete "${existing.title}"?`)) return;
-      recipes = recipes.filter((r) => r.id !== existing.id);
+      existing.deletedAt = new Date().toISOString();
       view = { name: "list" };
       render();
       await persist();
