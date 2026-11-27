@@ -5,7 +5,7 @@ import { loadRecipes, newRecipeId, saveRecipes, type Recipe } from "./recipes";
 
 const app = document.querySelector<HTMLDivElement>("#app")!;
 
-type View = { name: "list" } | { name: "form"; editingId: string | null };
+type View = { name: "list" } | { name: "form"; editingId: string | null; sourceUrl?: string };
 
 type Filter = "toTry" | "tried" | "all";
 
@@ -76,7 +76,7 @@ function render() {
   }
 
   if (view.name === "form") {
-    renderForm(view.editingId);
+    renderForm(view.editingId, view.sourceUrl);
     return;
   }
 
@@ -88,7 +88,7 @@ function renderList() {
     .filter((r) => !r.deletedAt)
     .filter((r) => r.title.toLowerCase().includes(search.toLowerCase()))
     .filter((r) => filter === "all" || (filter === "tried") === r.tried)
-    .sort((a, b) => a.title.localeCompare(b.title));
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
 
   app.innerHTML = `
     <header class="app-header">
@@ -96,7 +96,7 @@ function renderList() {
       <button id="logout-btn" class="icon-btn" title="Log out">⎋</button>
     </header>
     <div class="toolbar">
-      <input id="search" type="search" placeholder="Search recipes…" value="${escapeHtml(search)}" />
+      <input id="search" type="search" placeholder="Search or paste a recipe link…" />
       <button id="add-btn">+ Add</button>
     </div>
     <div class="chips">
@@ -120,7 +120,10 @@ function renderList() {
   });
 
   document.querySelector("#add-btn")!.addEventListener("click", () => {
-    view = { name: "form", editingId: null };
+    const candidate = search.trim();
+    const sourceUrl = /^https?:\/\//i.test(candidate) && domainOf(candidate) ? candidate : undefined;
+    if (sourceUrl) search = "";
+    view = { name: "form", editingId: null, sourceUrl };
     render();
   });
 
@@ -132,6 +135,7 @@ function renderList() {
   }
 
   const searchInput = document.querySelector<HTMLInputElement>("#search")!;
+  searchInput.value = search;
   searchInput.addEventListener("input", () => {
     const caret = searchInput.selectionStart;
     search = searchInput.value;
@@ -181,7 +185,7 @@ function recipeCard(r: Recipe): string {
   `;
 }
 
-function renderForm(editingId: string | null) {
+function renderForm(editingId: string | null, sourceUrl = "") {
   const existing = editingId ? recipes.find((r) => r.id === editingId) : null;
   let imageUrl = existing?.imageUrl ?? "";
 
@@ -195,7 +199,7 @@ function renderForm(editingId: string | null) {
       <label>
         Recipe link <span class="hint">(paste the URL where you found it)</span>
         <div class="url-row">
-          <input name="sourceUrl" type="url" placeholder="https://…" value="${escapeHtml(existing?.sourceUrl ?? "")}" />
+          <input name="sourceUrl" type="url" placeholder="https://…" />
           <button type="button" id="fetch-preview-btn" class="secondary">Fetch details</button>
         </div>
       </label>
@@ -248,6 +252,7 @@ function renderForm(editingId: string | null) {
   }
 
   const urlInput = document.querySelector<HTMLInputElement>('[name="sourceUrl"]')!;
+  urlInput.value = existing?.sourceUrl ?? sourceUrl;
   const titleInput = document.querySelector<HTMLInputElement>('[name="title"]')!;
   const imagePreview = document.querySelector<HTMLImageElement>("#image-preview")!;
   const fetchStatus = document.querySelector<HTMLParagraphElement>("#fetch-status")!;
